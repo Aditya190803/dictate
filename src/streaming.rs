@@ -326,7 +326,7 @@ fn should_use_mistral_realtime(config: &Config) -> bool {
 }
 
 fn realtime_close_hint(
-    frame: &tokio_tungstenite::tungstenite::protocol::CloseFrame<'_>,
+    frame: &tokio_tungstenite::tungstenite::protocol::CloseFrame,
 ) -> &'static str {
     let reason = frame.reason.trim();
     if reason.contains("Upstream connection failed") {
@@ -556,7 +556,7 @@ async fn run_deepgram_realtime_inner(
                 if exit_on_signal {
                     eprintln!("\n🛑 Realtime mode shutting down...");
                     ws_write
-                        .send(Message::Text(
+                        .send(Message::text(
                             serde_json::json!({"type":"CloseStream"}).to_string(),
                         ))
                         .await
@@ -586,7 +586,7 @@ async fn run_deepgram_realtime_inner(
                     // audio or an explicit flush. Without this the last thing said
                     // before a toggle-off is never transcribed.
                     ws_write
-                        .send(Message::Text(
+                        .send(Message::text(
                             serde_json::json!({"type":"Finalize"}).to_string(),
                         ))
                         .await
@@ -615,7 +615,7 @@ async fn run_deepgram_realtime_inner(
                             }
                         }
                         let pcm = f32_samples_to_pcm_s16le(&chunk);
-                        if let Err(e) = ws_write.send(Message::Binary(pcm)).await {
+                        if let Err(e) = ws_write.send(Message::binary(pcm)).await {
                             eprintln!("❌ Deepgram realtime send failed: {e}");
                             beep_player.play_async(BeepType::Error).await.ok();
                         }
@@ -673,7 +673,7 @@ async fn run_deepgram_realtime_inner(
                 }
                 if audio_rx.is_none() || last_audio_time.elapsed() > Duration::from_secs(8) {
                     ws_write
-                        .send(Message::Text(
+                        .send(Message::text(
                             serde_json::json!({"type":"KeepAlive"}).to_string(),
                         ))
                         .await
@@ -956,7 +956,7 @@ async fn run_mistral_realtime_inner(
         }
     });
     ws_write
-        .send(Message::Text(session_update.to_string()))
+        .send(Message::text(session_update.to_string()))
         .await?;
 
     wait_for_session_updated(&mut ws_read).await?;
@@ -1033,8 +1033,8 @@ async fn run_mistral_realtime_inner(
             _ = control_rx.recv() => {
                 if exit_on_signal {
                     eprintln!("\n🛑 Realtime mode shutting down...");
-                    ws_write.send(Message::Text(serde_json::json!({"type":"input_audio.flush"}).to_string())).await.ok();
-                    ws_write.send(Message::Text(serde_json::json!({"type":"input_audio.end"}).to_string())).await.ok();
+                    ws_write.send(Message::text(serde_json::json!({"type":"input_audio.flush"}).to_string())).await.ok();
+                    ws_write.send(Message::text(serde_json::json!({"type":"input_audio.end"}).to_string())).await.ok();
                     recorder.stop_recording().ok();
                     drop(audio_rx.take());
                     beep_player.play_async(BeepType::RecordingStop).await.ok();
@@ -1113,7 +1113,7 @@ async fn run_mistral_realtime_inner(
                     audio_rx = None;
                     beep_player.play_async(BeepType::RecordingStop).await.ok();
                     ws_write
-                        .send(Message::Text(
+                        .send(Message::text(
                             serde_json::json!({"type":"input_audio.flush"}).to_string(),
                         ))
                         .await
@@ -1239,7 +1239,7 @@ async fn run_mistral_realtime_inner(
                         let pcm = f32_samples_to_pcm_s16le(&chunk);
                         let encoded = base64::engine::general_purpose::STANDARD.encode(pcm);
                         let msg = serde_json::json!({"type":"input_audio.append", "audio": encoded});
-                        if let Err(e) = ws_write.send(Message::Text(msg.to_string())).await {
+                        if let Err(e) = ws_write.send(Message::text(msg.to_string())).await {
                             eprintln!("❌ Mistral realtime send failed: {e}");
                             audio_send_ready = false;
                             beep_player.play_async(BeepType::Error).await.ok();

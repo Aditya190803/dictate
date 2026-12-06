@@ -146,14 +146,42 @@ fn play_beep_internal(beep_type: BeepType, volume: f32) -> Result<()> {
     };
 
     let config = match device.default_output_config() {
-        Ok(c) => c,
+        Ok(config)
+            if matches!(
+                config.sample_format(),
+                cpal::SampleFormat::F32 | cpal::SampleFormat::I16
+            ) =>
+        {
+            config
+        }
+        Ok(default) => {
+            // CPAL can prefer a format that this beep generator cannot write.
+            let supported = device.supported_output_configs().ok().and_then(|ranges| {
+                ranges
+                    .filter(|range| {
+                        matches!(
+                            range.sample_format(),
+                            cpal::SampleFormat::F32 | cpal::SampleFormat::I16
+                        )
+                    })
+                    .max_by(cpal::SupportedStreamConfigRange::cmp_default_heuristics)
+            });
+            match supported {
+                Some(range) => range.with_sample_rate(
+                    default
+                        .sample_rate()
+                        .clamp(range.min_sample_rate(), range.max_sample_rate()),
+                ),
+                None => default,
+            }
+        }
         Err(e) => {
             warn!("Failed to get audio output config for beeps: {e}");
             return Ok(());
         }
     };
 
-    let sample_rate = config.sample_rate().0 as f32;
+    let sample_rate = config.sample_rate() as f32;
     let channels = config.channels() as usize;
     let desc = BeepDescriptor::from(beep_type);
     let sample_count = (sample_rate * desc.total_ms / 1000.0) as usize;
@@ -162,7 +190,7 @@ fn play_beep_internal(beep_type: BeepType, volume: f32) -> Result<()> {
     let flag = playing.clone();
     let frame_pos = Arc::new(AtomicUsize::new(0));
     let phase = Arc::new(std::sync::Mutex::new(0.0f32));
-    let err_cb = |err: cpal::StreamError| warn!("Beep stream error: {err}");
+    let err_cb = |err: cpal::Error| warn!("Beep stream error: {err}");
 
     let result = match config.sample_format() {
         cpal::SampleFormat::F32 => {
@@ -181,7 +209,7 @@ fn play_beep_internal(beep_type: BeepType, volume: f32) -> Result<()> {
                     &phase,
                 );
             };
-            device.build_output_stream(&config.into(), cb, err_cb, None)
+            device.build_output_stream(config.into(), cb, err_cb, None)
         }
         cpal::SampleFormat::I16 => {
             let phase = Arc::clone(&phase);
@@ -199,7 +227,7 @@ fn play_beep_internal(beep_type: BeepType, volume: f32) -> Result<()> {
                     &phase,
                 );
             };
-            device.build_output_stream(&config.into(), cb, err_cb, None)
+            device.build_output_stream(config.into(), cb, err_cb, None)
         }
         fmt => {
             warn!("Unsupported audio format for beeps: {fmt:?}");

@@ -20,7 +20,7 @@ const DEFAULT_MAX_RECORDING_DURATION_SECONDS: usize = 300;
 pub fn default_input_device_name() -> Option<String> {
     cpal::default_host()
         .default_input_device()
-        .and_then(|device| device.name().ok())
+        .and_then(|device| device.description().ok().map(|desc| desc.name().to_owned()))
 }
 
 /// Captures audio from the default input device using CPAL.
@@ -109,10 +109,10 @@ impl AudioRecorder {
             .default_input_device()
             .context("No default input device available")?;
 
-        info!("Using audio device: {}", device.name().unwrap_or_default());
+        info!("Using audio device: {}", device);
 
         let config = pick_input_stream_config(&device, self.sample_rate, self.channels)?;
-        self.capture_sample_rate = config.sample_rate.0;
+        self.capture_sample_rate = config.sample_rate;
         if self.capture_sample_rate != self.sample_rate {
             info!(
                 "Mic opened at {} Hz (will resample to {} Hz for STT)",
@@ -126,7 +126,7 @@ impl AudioRecorder {
         let max_buffer_size = self.max_buffer_size;
 
         let stream = device.build_input_stream(
-            &config,
+            config,
             move |data: &[f32], _: &cpal::InputCallbackInfo| {
                 let mono_chunk: Vec<f32> = if configured_channels == 1 {
                     data.to_vec()
@@ -247,10 +247,10 @@ fn pick_input_stream_config(
         for range in ranges {
             let ch = want_channels.min(range.channels());
             for &rate in &[want_rate, 48_000, 44_100, 32_000, 16_000, 8_000] {
-                if rate < range.min_sample_rate().0 || rate > range.max_sample_rate().0 {
+                if rate < range.min_sample_rate() || rate > range.max_sample_rate() {
                     continue;
                 }
-                let cfg = range.with_sample_rate(cpal::SampleRate(rate)).config();
+                let cfg = range.with_sample_rate(rate).config();
                 candidates.push(StreamConfig {
                     channels: ch,
                     sample_rate: cfg.sample_rate,
@@ -260,7 +260,7 @@ fn pick_input_stream_config(
         }
     }
     candidates.sort_by_key(|c| {
-        let dr = (c.sample_rate.0 as i64 - want_rate as i64).unsigned_abs();
+        let dr = (c.sample_rate as i64 - want_rate as i64).unsigned_abs();
         let dc = (c.channels as u32).saturating_sub(want_channels as u32);
         dr + u64::from(dc) * 50_000
     });

@@ -2,9 +2,8 @@
 name = "dictate"
 version = "1.2.0-dev"
 edition = "2021"
-# MSRV floor: 1.82 — code uses `is_none_or` (stabilized 1.82, see
-# src/word_store.rs). CI builds pinned stable (see rust-toolchain.toml).
-rust-version = "1.82"
+# The locked GTK4 stack requires Rust 1.92. CI builds with stable.
+rust-version = "1.92"
 description = "Speech-to-text tool for Wayland and Windows with stdout output"
 license = "GPL-3.0-or-later"
 authors = ["Aditya Mer <adityamer.work@gmail.com>"]
@@ -22,32 +21,32 @@ words-ui = ["dep:gtk4"]
 # Core dependencies (essential)
 tokio = { version = "1.0", features = ["full"] }
 anyhow = "1.0"
-reqwest = { version = "0.12", features = ["multipart", "stream", "json"] }
-# TLS backend is per-target: rustls/ring on Unix, SChannel on Windows (ring
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "charset", "http2", "system-proxy", "multipart", "stream", "json", "query", "form"] }
+# WebSocket TLS backend is per-target: rustls/ring on Unix, SChannel on Windows (ring
 # needs a C toolchain that a stock Windows box does not have).
-tokio-tungstenite = "0.24"
-base64 = "0.22"
+tokio-tungstenite = "0.30"
+base64 = "0.23"
 futures = "0.3"
 clap = { version = "4.0", features = ["derive"] }
-inquire = "0.7"
+inquire = "0.9"
 dotenvy = "0.15"
-dirs = "5.0"
+dirs = "7.0"
 
 # Audio capture
-cpal = "0.15"
+cpal = "0.18"
 
 # Structured logging
 log = "0.4"
 env_logger = "0.11"
 
 # Optional local transcription. Online providers build by default on normal Linux machines.
-whisper-rs = { version = "0.15", optional = true }
+whisper-rs = { version = "0.16", optional = true }
 hound = { version = "3.5", optional = true }
 
 # JSON/TOML parsing for API responses and local text processing config
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-toml = "0.8"
+toml = "1.2"
 regex = "1.10"
 
 # Async trait support
@@ -58,15 +57,15 @@ gtk4 = { version = "0.11", optional = true }
 # Unix daemons are toggled with SIGUSR1; Windows uses the named-pipe control
 # channel in src/control.rs instead.
 [target.'cfg(unix)'.dependencies]
-signal-hook = "0.3"
-signal-hook-tokio = { version = "0.3", features = ["futures-v0_3"] }
-tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+signal-hook = "0.4"
+signal-hook-tokio = { version = "0.4", features = ["futures-v0_3"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 
 # Native typing (SendInput), clipboard, global hotkeys, and autostart.
 [target.'cfg(windows)'.dependencies]
-tokio-tungstenite = { version = "0.24", features = ["native-tls"] }
-windows-sys = { version = "0.59", features = [
+tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_System_DataExchange",
     "Win32_System_Memory",

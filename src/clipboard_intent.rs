@@ -72,14 +72,9 @@ pub fn looks_like_command_instruction(transcript: &str) -> bool {
         "proofread this",
         "proofread that",
     ];
-    if EXPLICIT_PHRASES
+    EXPLICIT_PHRASES
         .iter()
         .any(|phrase| normalized.contains(phrase))
-    {
-        return true;
-    }
-
-    false
 }
 
 /// Voice correction ("scratch that") is never a clipboard command.

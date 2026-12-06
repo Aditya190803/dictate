@@ -42,7 +42,7 @@ jobs:
             asset: dictate-windows-x86_64.exe
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Toolchain: stable explicitly (dtolnay/rust-toolchain requires the
       # input; it does not fall back to rust-toolchain.toml). rustfmt/clippy
@@ -73,7 +73,7 @@ jobs:
         run: cp "target/${{ matrix.target }}/release/dictate" "${{ matrix.asset }}"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.asset }}
           path: ${{ matrix.asset }}
@@ -84,13 +84,13 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: assets
           merge-multiple: true
 
       - name: Publish
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: assets/*
           fail_on_unmatched_files: true
@@ -102,7 +102,7 @@ jobs:
             - **One-command PowerShell installer** (`irm https://dictate.adityamer.dev/install.ps1 | iex`)
             - **Security hardening** — private file permissions (0o600 secrets), URL/query parameter sanitation, `$EDITOR` argv splitting
             - **Reliability** — 30s timeouts on typing/model-download paths, no retries on auth failures, WebSocket stall detection, log-based diagnostics
-            - **DevX** — MSRV 1.82 pinned, `rust-toolchain.toml`, shared pure modules exported via lib, cargo audit in CI
+            - **DevX** — Rust 1.92 minimum, `rust-toolchain.toml`, shared pure modules exported via lib, cargo audit in CI
 
             Existing installers upgrade via `/releases/latest/download`:
             ```bash
